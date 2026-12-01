@@ -1,6 +1,12 @@
-/* Boya sơ cấp 1 — Từ vựng. Dữ liệu: window.BOYA1 (data/boya1.js). Không phụ thuộc mạng. */
+/* Boya sơ cấp — Từ vựng. Dữ liệu: data/boya1.js, data/boya2.js. Không phụ thuộc mạng. */
 const $=s=>document.querySelector(s), app=$('#app');
-const DATA=window.BOYA1;DATA.forEach(b=>b.words.forEach(w=>w.bai=b.bai));
+const BOOKS=[{id:'boya1',name:'Boya sơ cấp 1',data:window.BOYA1},{id:'boya2',name:'Boya sơ cấp 2',data:window.BOYA2}];
+const BOOK=BOOKS.find(b=>b.id===localStorage.getItem('boya_book'))||BOOKS[0];
+const sel=$('#book');sel.innerHTML=BOOKS.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');sel.value=BOOK.id;
+sel.onchange=()=>{localStorage.setItem('boya_book',sel.value);history.replaceState(null,'','#/');location.reload()};
+document.title=BOOK.name+' — Từ vựng';
+const DATA=BOOK.data, K=k=>BOOK.id+'_'+k;   // mỗi quyển lưu tiến độ riêng
+DATA.forEach(b=>b.words.forEach(w=>w.bai=b.bai));
 const ALL=DATA.flatMap(b=>b.words);
 const MODES=[['hoc','📖 Học'],['tn','🔤 Hán → nghĩa'],['nghe','🎧 Nghe → chữ Hán'],['py','⌨️ Nghĩa → pinyin'],['han','✍️ Gõ chữ Hán'],['ghep','🧩 Ghép cặp']];
 const PRACTICE=['tn','nghe','py','han','ghep'];
@@ -8,25 +14,25 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/ü/g,'u').replace(/[^a-z]/g,'');
 const short=m=>m.split(';')[0].trim();
-const store={get(){try{return JSON.parse(localStorage.getItem('boya1_best')||'{}')}catch(e){return{}}},
-  set(b,m,p){const d=this.get();d[b]=d[b]||{};if(p>(d[b][m]||0))d[b][m]=p;localStorage.setItem('boya1_best',JSON.stringify(d))}};
+const store={get(){try{return JSON.parse(localStorage.getItem(K('best'))||'{}')}catch(e){return{}}},
+  set(b,m,p){const d=this.get();d[b]=d[b]||{};if(p>(d[b][m]||0))d[b][m]=p;localStorage.setItem(K('best'),JSON.stringify(d))}};
 
 /* ---- Trí nhớ từng từ (hộp Leitner, lặp lại ngắt quãng) ----
    Mỗi từ có: box 0-5, due (ngày ôn kế), ok/bad (số lần đúng/sai). Mọi dạng bài đều ghi vào đây. */
 const DAY=864e5, GAP=[0,1,2,4,8,16];           // khoảng cách ngày theo hộp
 const today=()=>Math.floor(Date.now()/DAY);
 const srs={
-  all(){try{return JSON.parse(localStorage.getItem('boya1_srs')||'{}')}catch(e){return{}}},
+  all(){try{return JSON.parse(localStorage.getItem(K('srs'))||'{}')}catch(e){return{}}},
   get(w){return this.all()[w.h]||{box:0,due:0,ok:0,bad:0,seen:0}},
   rec(w,good){const d=this.all(),s=d[w.h]||{box:0,due:0,ok:0,bad:0,seen:0};
     s.seen++;if(good){s.ok++;s.box=Math.min(5,s.box+1)}else{s.bad++;s.box=Math.max(0,s.box-2)}
-    s.due=today()+GAP[s.box];d[w.h]=s;localStorage.setItem('boya1_srs',JSON.stringify(d));
-    const st=JSON.parse(localStorage.getItem('boya1_days')||'{}');const t=today();st[t]=(st[t]||0)+1;localStorage.setItem('boya1_days',JSON.stringify(st))},
+    s.due=today()+GAP[s.box];d[w.h]=s;localStorage.setItem(K('srs'),JSON.stringify(d));
+    const st=JSON.parse(localStorage.getItem(K('days'))||'{}');const t=today();st[t]=(st[t]||0)+1;localStorage.setItem(K('days'),JSON.stringify(st))},
   due(){const d=this.all(),t=today();return ALL.filter(w=>!d[w.h]||d[w.h].due<=t)},
   seenWords(){const d=this.all();return ALL.filter(w=>d[w.h])},
   hard(){const d=this.all();return ALL.filter(w=>d[w.h]&&d[w.h].bad>0&&d[w.h].box<=2).sort((a,b)=>d[b.h].bad-d[a.h].bad)},
   level(w){const s=this.all()[w.h];return s?s.box:-1},
-  streak(){const st=JSON.parse(localStorage.getItem('boya1_days')||'{}');let n=0,t=today();if(!st[t])t--;while(st[t]){n++;t--}return n}
+  streak(){const st=JSON.parse(localStorage.getItem(K('days'))||'{}');let n=0,t=today();if(!st[t])t--;while(st[t]){n++;t--}return n}
 };
 const rec=(w,good)=>srs.rec(w,good);
 
@@ -67,7 +73,7 @@ function lessonMastery(b){return Math.round(b.words.reduce((s,w)=>s+Math.max(0,s
 function home(){
   const seen=srs.seenWords().length, master=ALL.filter(w=>srs.level(w)>=4).length,
         dueSet=new Set(srs.due().map(w=>w.h)), dueSeen=srs.seenWords().filter(w=>dueSet.has(w.h)).length, hard=srs.hard().length;
-  app.innerHTML=`<h1>Từ vựng Boya sơ cấp 1</h1>
+  app.innerHTML=`<h1>Từ vựng ${BOOK.name}</h1>
   <p class="muted">${ALL.length} từ · ${DATA.length} bài. Học theo bài, rồi ôn bằng hệ thống nhớ ngắt quãng: từ sai quay lại sớm, từ đúng nhiều lần thì thưa dần.</p>
   <div class="stats">
     <div><b>${seen}</b><span>từ đã gặp</span></div><div><b>${master}</b><span>đã thuộc (hộp 4-5)</span></div>
@@ -85,10 +91,10 @@ function home(){
       ${bar(mp)}<div class="prog">Độ thuộc: ${mp}%</div></a>`}).join('')}</div>
   <p style="margin-top:24px"><button class="btn alt" id="ex">⬇ Sao lưu tiến độ</button> <label class="btn alt" style="display:inline-block">⬆ Khôi phục<input type="file" id="im" accept=".json" hidden></label>
   <span class="muted"> Tiến độ lưu trong trình duyệt này; sao lưu để chuyển máy.</span></p>`;
-  $('#ex').onclick=()=>{const o={srs:srs.all(),days:JSON.parse(localStorage.getItem('boya1_days')||'{}'),best:store.get()};
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='boya1_tien_do.json';a.click()};
+  $('#ex').onclick=()=>{const o={srs:srs.all(),days:JSON.parse(localStorage.getItem(K('days'))||'{}'),best:store.get()};
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download=K('tien_do.json');a.click()};
   $('#im').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);
-    localStorage.setItem('boya1_srs',JSON.stringify(o.srs||{}));localStorage.setItem('boya1_days',JSON.stringify(o.days||{}));localStorage.setItem('boya1_best',JSON.stringify(o.best||{}));home()}catch(x){alert('File không hợp lệ')}})};
+    localStorage.setItem(K('srs'),JSON.stringify(o.srs||{}));localStorage.setItem(K('days'),JSON.stringify(o.days||{}));localStorage.setItem(K('best'),JSON.stringify(o.best||{}));home()}catch(x){alert('File không hợp lệ')}})};
 }
 
 function lesson(n,mode){
